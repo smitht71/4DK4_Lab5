@@ -1,12 +1,12 @@
 #ifndef _SIMPARAMETERS_H_
 #define _SIMPARAMETERS_H_
 
-#define SEND_WINDOW_SIZE_LIST 11 // Ws values to simulate
+#define SEND_WINDOW_SIZE_LIST 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 16 // Ws values to simulate
 #define RECEIVE_WINDOW_SIZE 13 //Wr
 #define NUMBER_STATIONS 2
 #define NUM_ID_BITS 8 // m, 2^m must be at least the largest Ws plus Wr
-#define DATA_TRANSMISSION_FAILURE_PROBABILITY_LIST 0.05 // pd values to simulate
-#define ACK_TRANSMISSION_FAILURE_PROBABILITY_LIST 0.05 // pa values to simulate
+#define DATA_TRANSMISSION_FAILURE_PROBABILITY_LIST 0.0 // pd values to simulate
+#define ACK_TRANSMISSION_FAILURE_PROBABILITY_LIST 0.0 // pa values to simulate
 
 #define DATA_TRANSMISSION_TIME 0.002 //seconds
 #define ACK_TRANSMISSION_TIME 0.001 //seconds

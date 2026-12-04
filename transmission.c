@@ -11,6 +11,15 @@ int min(int a, int b)
 long int
 schedule_reservation_send_event(Simulation_Run_Ptr simulation_run, Time event_time, int station_id)
 {
+    for (Event_Container_Ptr pending = simulation_run->eventlist->front_ptr;
+         pending != NULL; pending = pending->next_container) {
+        if ((pending->event.function == reservation_send_event ||
+             pending->event.function == reservation_receive_event) &&
+            pending->event.attachment.station_id == station_id) {
+            return pending->event_id;
+        }
+    }
+
     Event event;
     event.description = "Reservation Send Event";
     event.function = reservation_send_event;
@@ -28,6 +37,20 @@ schedule_reservation_send_event(Simulation_Run_Ptr simulation_run, Time event_ti
         slot_time += TOTAL_PACKET_DURATION - (fmod(slot_time, TOTAL_PACKET_DURATION)) + GUARD_TIME;
     }
 
+    #if SCHEDULED_MAC
+        Time phase = fmod(slot_time, TOTAL_PACKET_DURATION);
+        int slot_index = (int)(phase / RESERVATION_SLOT_DURATION); // R1 is index 0
+
+        if (slot_index % NUMBER_STATIONS != station_id) {
+            if (phase + RESERVATION_SLOT_DURATION < RESERVATION_DURATION) {
+                slot_time += RESERVATION_SLOT_DURATION;
+            } else {
+                // Station 0 reached R8. Its next eligible slot is R1 of the next cycle.
+                slot_time += TOTAL_PACKET_DURATION - phase + GUARD_TIME;
+            }
+        }
+    #endif
+    
     return simulation_run_schedule_event(simulation_run, event, slot_time);
 }
 
