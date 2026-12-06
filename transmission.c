@@ -200,6 +200,24 @@ void send_event(Simulation_Run_Ptr simulation_run, Packet packet)
         }
     }
 
+    // Reserved slot goes unused if its frame was already ACKed (late ACK after a premature timeout)
+    if (send_window_index == -1) {
+        return;
+    }
+
+    // Slot carries an unreserved/timed-out frame - gives reservation so the displaced frame re-requests one
+    if (!data->stations[station_id].send_window[send_window_index].reservation_sent) {
+        for (int i = data->stations[station_id].send_window_size - 1; i > send_window_index; i--) {
+            Window_Entry *w = &data->stations[station_id].send_window[i];
+            if (w->reservation_sent && !w->processed && !w->acked) {
+                w->reservation_sent = false;
+                break;
+            }
+        }
+        data->stations[station_id].send_window[send_window_index].reservation_sent = true;
+        schedule_reservation_send_event(simulation_run, simulation_run_get_time(simulation_run), station_id);
+    }
+
     // Create packet with next id in send window
     Packet new_packet;
     new_packet.id = data->stations[station_id].send_window[send_window_index].id;
@@ -264,7 +282,7 @@ void receive_event(Simulation_Run_Ptr simulation_run, Packet packet)
         }
     }
 
-    int max_id = (1 << NUM_ID_BITS) - 1;
+    int max_id = (1 << NUM_ID_BITS);
 
     // Schedule ack event if the packet is in the receive window or if it is within the send window size of the first packet in the receive window
     bool schedule_ack = packet_in_receive_window || ((((window_data->receive_window[packet.station_id][0].id - packet.id) + max_id) % max_id) <= data->stations[packet.station_id].send_window_size);
@@ -353,11 +371,14 @@ void ack_event(Simulation_Run_Ptr simulation_run, Packet packet)
     }
 
     if(packet_index != -1) {
-        if(packet_index == 0 || RECEIVE_WINDOW_SIZE > 1) {
+        if(RECEIVE_WINDOW_SIZE > 1) {
             data->stations[packet.station_id].send_window[packet_index].acked = true;
             TRACE(printf("Station %d, packet %d: Ack received at time %.5f\n", packet.station_id, packet.id, simulation_run_get_time(simulation_run));)
         } else {
-            TRACE(printf("Station %d, packet %d: Ack received at time %.5f, but it was out of order in SW or GBN mode\n", packet.station_id, packet.id, simulation_run_get_time(simulation_run));)
+            for (int i = 0; i <= packet_index; i++) {
+                data->stations[packet.station_id].send_window[i].acked = true;
+            }
+            TRACE(printf("Station %d, packet %d: Cumulative ack received at time %.5f\n", packet.station_id, packet.id, simulation_run_get_time(simulation_run));)
         }
     } else {
         TRACE(printf("Station %d, packet %d: ERROR: Ack received for unknown packet at time %.5f\n", packet.station_id, packet.id, simulation_run_get_time(simulation_run));)
